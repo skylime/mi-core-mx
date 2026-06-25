@@ -9,11 +9,14 @@ MUNIN_PLUGINS="
 	clamav
 	exim_mailqueue
 	exim_mailstats
+	rspamd_actions
+	rspamd_memory
+	rspamd_timing
 	redis_replication_status
 "
 
 # rblcheck.sh version
-RBLCHECK_VERSION=1.5
+RBLCHECK_VERSION=2.0
 RBLCHECK_URL="https://raw.githubusercontent.com/drscream/rblcheck.sh/v${RBLCHECK_VERSION}/rblcheck.sh"
 
 # Exit if any commands fail

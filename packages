@@ -1,7 +1,9 @@
 # List packages to add to your image one per line.
 exim
 clamav
-https://packages.pkgsrc.pub/skylime-extra/SmartOS/2024Q4/x86_64/rspamd-3.11.1.tgz
+rspamd
 redis
 hiredis
 unbound
+# logging (trunk because it's go anyway)
+https://packages.pkgsrc.pub/skylime-extra/SmartOS/trunk/x86_64/filebeat-9.4.2.tgz

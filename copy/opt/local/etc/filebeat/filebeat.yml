@@ -1,0 +1,290 @@
+# =============================================================================
+# PATHS
+# =============================================================================
+path.home: /opt/local
+path.config: /opt/local/etc/filebeat
+path.data: /var/db/filebeat
+path.logs: /var/log/filebeat
+
+# =============================================================================
+# INPUTS
+# =============================================================================
+filebeat.inputs:
+  # ---------------------------------------------------------------------------
+  # Exim — main log
+  # One line per event. Flags: <= (accepted) => (delivered) == (deferred) ** (bounced)
+  # ---------------------------------------------------------------------------
+  - type: filestream
+    id: exim-mainlog
+    enabled: true
+    paths:
+      - /var/log/exim/main
+    encoding: utf-8
+    fields:
+      service: exim
+      log_type: mainlog
+    fields_under_root: true
+    prospector.scanner:
+      check_interval: 5s
+      tail_files: false
+    close.on_state_change.inactive: 2m
+
+  # ---------------------------------------------------------------------------
+  # Exim — panic log
+  # Fatal errors, config problems, crashes. Low volume, single-line.
+  # ---------------------------------------------------------------------------
+  - type: filestream
+    id: exim-paniclog
+    enabled: true
+    paths:
+      - /var/log/exim/panic
+    encoding: utf-8
+    fields:
+      service: exim
+      log_type: paniclog
+    fields_under_root: true
+    prospector.scanner:
+      check_interval: 10s
+      tail_files: false
+    close.on_state_change.inactive: 5m
+
+  # ---------------------------------------------------------------------------
+  # Exim — reject log
+  # Messages rejected by ACL (spam policy, RBL hits, auth failures, etc.)
+  # ---------------------------------------------------------------------------
+  - type: filestream
+    id: exim-rejectlog
+    enabled: true
+    paths:
+      - /var/log/exim/reject
+    encoding: utf-8
+    fields:
+      service: exim
+      log_type: rejectlog
+    fields_under_root: true
+    prospector.scanner:
+      check_interval: 5s
+      tail_files: false
+    close.on_state_change.inactive: 2m
+
+  # ---------------------------------------------------------------------------
+  # rspamd
+  # Per-message spam scoring, symbol hits, actions. Single-line, key=value.
+  # ---------------------------------------------------------------------------
+  - type: filestream
+    id: rspamd
+    enabled: true
+    paths:
+      - /var/log/rspamd/rspamd.log
+    encoding: utf-8
+    fields:
+      service: rspamd
+      log_type: rspamd
+    fields_under_root: true
+    prospector.scanner:
+      check_interval: 5s
+      tail_files: false
+    close.on_state_change.inactive: 2m
+
+  # ---------------------------------------------------------------------------
+  # Auth log — illumos path is /var/log/authlog
+  # SSH logins, su, sudo, PAM events. Single-line syslog format.
+  # ---------------------------------------------------------------------------
+  - type: filestream
+    id: authlog
+    enabled: true
+    paths:
+      - /var/log/authlog
+    encoding: utf-8
+    fields:
+      service: system
+      log_type: authlog
+    fields_under_root: true
+    prospector.scanner:
+      check_interval: 10s
+      tail_files: false
+    close.on_state_change.inactive: 5m
+
+  # ---------------------------------------------------------------------------
+  # SMF service logs — /var/svc/log/
+  # ---------------------------------------------------------------------------
+  - type: filestream
+    id: smf-logs
+    enabled: true
+    paths:
+      - /var/svc/log/*.log
+    encoding: utf-8
+    fields:
+      service: smf
+      log_type: smf
+    fields_under_root: true
+    prospector.scanner:
+      check_interval: 15s
+      tail_files: false
+    close.on_state_change.inactive: 10m
+
+    parsers:
+      - multiline:
+          type: pattern
+          # SMF bracket lines: "[ " + 3-letter month abbreviation
+          # e.g. "[ Jun  7 10:00:01 Executing start method (...). ]"
+          pattern: '^\[ [A-Z][a-z]{2} '
+          # negate: true  → lines that do NOT match the pattern are continuations
+          negate: true
+          # match: after  → bracket line starts the event; free-form output follows
+          match: after
+          # Safety caps
+          max_lines: 50
+          timeout: 10s
+
+# =============================================================================
+# PROCESSORS
+# =============================================================================
+processors:
+  # ---------------------------------------------------------------------------
+  # 1. Set host identity fields explicitly.
+  # ---------------------------------------------------------------------------
+  - add_fields:
+      target: host
+      fields:
+        name: "${HOSTNAME}"
+
+  # ---------------------------------------------------------------------------
+  # 2. Extract exim.flag for Exim mainlog and rejectlog lines only.
+  #
+  #    Exim line format:
+  #      2024-01-15 10:00:01 1rXkPq-0003aB-4F <= sender@example.com H=...
+  #      ^date       ^time   ^queue_id         ^flag
+  #
+  #    FLAG values (exhaustive, only 4):
+  #      <=   message arrived
+  #      =>   delivery completed
+  #      **   delivery failed / bounce
+  #      ==   delivery deferred
+  #
+  #    4 values → safe as a VictoriaLogs stream field, enabling Grafana
+  #    filter dropdowns and stream-scoped queries like:
+  #      {service="exim", exim.flag="**"} _time:1h
+  # ---------------------------------------------------------------------------
+  - dissect:
+      tokenizer: "%{} %{} %{} %{exim.flag} %{}"
+      field: "message"
+      # Empty string puts extracted fields directly at root level.
+      # Without this, newer Filebeat versions prefix everything with "dissect."
+      target_prefix: ""
+      ignore_failure: true
+      when:
+        or:
+          - equals:
+              log_type: "mainlog"
+          - equals:
+              log_type: "rejectlog"
+
+  # If dissect matched but the flag field contains anything other than the
+  # four valid Exim flags (e.g. a normal log line that doesn't follow the
+  # expected format), drop the garbage value so it doesn't pollute the stream.
+  - drop_fields:
+      fields: ["exim.flag"]
+      when:
+        not:
+          regexp:
+            exim.flag: '^(<=|=>|\*\*|==)$'
+
+  # Map exim.flag symbol to a human-readable exim.flag_name.
+  - script:
+      lang: javascript
+      id: exim_flag_name
+      source: >
+        function process(event) {
+          var flag = event.Get("exim.flag");
+          if (flag === null) { return; }
+          var names = {
+            "<=": "received",
+            "=>": "delivered",
+            "**": "bounced",
+            "==": "deferred"
+          };
+          var name = names[flag];
+          if (name) {
+            event.Put("exim.flag_name", name);
+          }
+        }
+      when:
+        has_fields: ["exim.flag"]
+
+  # ---------------------------------------------------------------------------
+  # 3. Derive smf.service from the log file path for SMF logs.
+  # ---------------------------------------------------------------------------
+  - dissect:
+      tokenizer: "/var/svc/log/%{smf.service}.log"
+      field: "log.file.path"
+      ignore_failure: true
+      when:
+        equals:
+          log_type: "smf"
+
+  # ---------------------------------------------------------------------------
+  # 4. Drop fields that waste storage and carry no query value.
+  # ---------------------------------------------------------------------------
+  - drop_fields:
+      fields:
+        - "log.offset"
+        - "event.original"
+        - "ecs.version"
+        - "agent.ephemeral_id"
+        - "agent.id"
+        - "agent.version"
+        - "input.type"
+
+# =============================================================================
+# OUTPUT → VictoriaLogs
+# =============================================================================
+output.elasticsearch:
+  hosts: ["https://${LOGSERVER_HOST}:443/insert/elasticsearch/"]
+  headers:
+    Authorization: "Bearer ${LOGSERVER_TOKEN}"
+
+  parameters:
+    # Field containing the raw log line (Filebeat default: "message").
+    _msg_field: "message"
+
+    # Timestamp field populated by Filebeat.
+    _time_field: "@timestamp"
+
+    # Stream fields — low-cardinality identifiers for this log stream.
+    _stream_fields: "host.name,service,log_type,exim.flag,exim.flag_name,smf.service"
+
+    # Uncomment for first-run debugging
+    # debug: "1"
+
+  # compression_level: 1
+
+  # Tune for high volume (many messages/sec).
+  # worker:        4
+  # bulk_max_size: 512
+
+# =============================================================================
+# INTERNAL SETTINGS
+# =============================================================================
+# Registry: where Filebeat tracks read positions per file.
+filebeat.registry.path: /var/db/filebeat/registry
+
+# Disable auto-reload.
+filebeat.config.reload.enabled: false
+
+# In-memory event queue before flushing to the output.
+queue.mem:
+  events: 4096
+  flush.min_events: 256
+  flush.timeout: 5s
+
+# =============================================================================
+# FILEBEAT LOGGING
+# =============================================================================
+logging.level: info
+logging.to_files: true
+logging.files:
+  path: /var/log/filebeat
+  name: filebeat
+  keepfiles: 7
+  permissions: 0640

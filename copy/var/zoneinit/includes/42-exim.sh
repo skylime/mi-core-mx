@@ -20,6 +20,7 @@ fi
 mdata-get dkim_private_key > /opt/local/etc/exim/domain.key
 echo "DEFAULT_DOMAINKEY = /opt/local/etc/exim/domain.key" >> $EXIMLOCAL
 
+
 # Secrets for SRS-Hash
 # Define old an new to be able to change secrets
 echo "SRS_SECRET = $(mdata-get srs_secret)" >> $EXIMLOCAL
@@ -53,6 +54,9 @@ CRON='25 6 * * * /opt/core/bin/exim-cron.sh'
   crontab -l 2> /dev/null || true
   echo "$CRON"
 ) | sort | uniq | crontab
+
+# set read permissions for mail group
+chgrp -R mail /opt/local/etc/exim
 
 # enable exim service
 /usr/sbin/svcadm enable svc:/pkgsrc/exim:default

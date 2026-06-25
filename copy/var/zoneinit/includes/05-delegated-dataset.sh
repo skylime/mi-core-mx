@@ -11,3 +11,7 @@ if DDS=$(/opt/core/bin/dds); then
     zfs set mountpoint=/var/spool/exim "${DDS}/exim"
   fi
 fi
+
+# Fix permissions
+chown -R rspamd:redis /var/db/redis/rspamd
+chown -R mail:mail /var/spool/exim
