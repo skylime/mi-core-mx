@@ -171,8 +171,8 @@ begin acl
 			message       = accepted (our reverse path)
 			condition     = ${if match{$local_part}{\N^[sS][rR][sS]0\+([^+]+)\+([0-9]+)\+([^+]+)\+(.*)\N}{\
 			                ${if and{\
-			                {or{{eq {$1}{${length_SRS_HASH_LENGTH:${hmac{sha1}{SRS_SECRET}{${lc:$2+$3+$4@$domain}}}}}}\
-			                {eq{$1}{${length_SRS_HASH_LENGTH:${hmac{sha1}{SRS_OLD_SECRET}{${lc:$2+$3+$4@$domain}}}}}}}\
+			                {or{{eq {$1}{${length_SRS_HASH_LENGTH:${hmac{sha1}{SRS_SECRET}{${lc:$2+$3+$4}}}}}}\
+			                {eq{$1}{${length_SRS_HASH_LENGTH:${hmac{sha1}{SRS_OLD_SECRET}{${lc:$2+$3+$4}}}}}}}\
 			                }\
 			                {>{$2}{${eval:$tod_epoch/86400-13370-SRS_DSN_TIMEOUT}}}\
 			                {<={$2}{${eval:$tod_epoch/86400-13370}}}\
