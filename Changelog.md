@@ -1,5 +1,27 @@
 # Changelog
 
+## 25.4.1
+
+### Bug Fixes
+
+- Umask for exim files [Thomas Merkel]
+- Unix socket handling in exim [Thomas Merkel]
+
+### Features
+
+- Security improvements for redis usage [Thomas Merkel]
+  Switch to redis sockets with correct handling in exim and rspamd.
+  Provide and use extra user per service.
+- Rspamd version 3.11.1, logadm and disable greylist [Thomas Merkel]
+- Version bump to 24.4.0 [Thomas Merkel]
+- Update rblcheck to 1.5 (remove broken lists) [Thomas Merkel]
+- Delegate dataset for rspamd and exim mailq [Thomas Merkel]
+- Rspamd configuration update and filebeat setup [Thomas Merkel]
+  * Provide latest rspamd version with modified overwrites especially for
+    disabling greylisting feature.
+  * Use new munin plugins for rspamd for better metrics.
+  * Include filebeat to allow central logging for exim and rspamd.
+- Update exim to 4.100 [Thomas Merkel]
 
 ## 23.4.0
 
