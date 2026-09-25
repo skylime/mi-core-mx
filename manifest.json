@@ -1,12 +1,12 @@
 {
 	"name":         "core-mx",
-	"version":      "25.4.0",
+	"version":      "25.4.1",
 	"description":  "core.io MX Server",
 	"organization": "SkyLime",
 	"brand":        "Instance",
 	"homepage":     "https://github.com/skylime/mi-core-mx",
 	"base":         "0b4d4af5-42af-45c6-97eb-450412e727bb",
-	"minram":       1024,
+	"minram":       2048,
 	"customer_metadata": {
 		"admin_authorized_keys": {"type": "text", "description": "SSH public authorized key(s) for the admin user"},
 		"root_authorized_keys": {"type": "text", "description": "SSH public authorized key(s) for the root user"},

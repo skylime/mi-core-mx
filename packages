@@ -1,5 +1,6 @@
 # List packages to add to your image one per line.
-exim
+https://packages.pkgsrc.pub/skylime-extra/SmartOS/2025Q4/x86_64/libspf2-1.2.11nb3.tgz
+https://packages.pkgsrc.pub/skylime-extra/SmartOS/2025Q4/x86_64/exim-4.100.tgz
 clamav
 rspamd
 redis
