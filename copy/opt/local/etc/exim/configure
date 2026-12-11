@@ -1,5 +1,5 @@
 # $Id$
-# Copyright 2014 core.io
+# Copyright 2026 core.io
 # vim: noai:ts=4:sw=4
 
 LOCALCONF       = /opt/local/etc/exim/configure.local
@@ -48,11 +48,11 @@ redis_servers = localhost(/var/db/redis/api-repl/redis.sock)//
 #>> submission from a local MUA or script
 #>> messages from these hosts will get fixups
 # hostlist submission_hosts        = <\n ${lookup redis{SMEMBERS submission_hosts}}
-hostlist submission_hosts        = <; 127.0.0.1;:1
+hostlist submission_hosts        = <; 127.0.0.1; ::1
 
 #>> relay from these hosts
 # hostlist relay_from_hosts        = <\n ${lookup redis{SMEMBERS relay_from_hosts}}
-hostlist relay_from_hosts        = <; 127.0.0.1;:1
+hostlist relay_from_hosts        = <; 127.0.0.1; ::1
 
 #>> ACLs to use
 acl_smtp_helo = acl_check_helo
